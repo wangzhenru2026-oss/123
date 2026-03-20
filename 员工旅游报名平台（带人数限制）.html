@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <title>员工旅游报名系统（企业版）</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: Arial; max-width: 900px; margin: auto; }
+    h1 { text-align: center; }
+    .card { padding: 15px; border: 1px solid #ccc; border-radius: 10px; margin-top: 20px; }
+    button { padding: 10px; margin-top: 10px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ccc; padding: 8px; text-align: center; }
+  </style>
+</head>
+<body>
+  <h1>员工旅游报名系统（企业版）</h1>
+
+  <div class="card">
+    <h3>员工报名</h3>
+    姓名：<input id="name"><br><br>
+    部门：<input id="dept"><br><br>
+
+    第一志愿：
+    <select id="route1">
+      <option>张家界</option>
+      <option>西安</option>
+      <option>云南</option>
+    </select><br><br>
+
+    第二志愿：
+    <select id="route2">
+      <option>张家界</option>
+      <option>西安</option>
+      <option>云南</option>
+    </select><br><br>
+
+    家属人数：<input id="family" type="number" min="0" max="2"><br><br>
+
+    <button onclick="submitForm()">提交报名</button>
+  </div>
+
+  <div class="card">
+    <h3>统计</h3>
+    <div id="stats"></div>
+    <canvas id="chart"></canvas>
+  </div>
+
+  <div class="card">
+    <h3>后台管理</h3>
+    <button onclick="exportCSV()">导出Excel</button>
+    <table id="table"></table>
+  </div>
+
+<script>
+const limits = { 张家界:20, 西安:15, 云南:10 };
+let data = JSON.parse(localStorage.getItem('travelData') || '[]');
+
+function countAll() {
+  let counts = { 张家界:0, 西安:0, 云南:0 };
+  data.forEach(d => counts[d.final]++);
+  return counts;
+}
+
+function assignRoute(route1, route2) {
+  let counts = countAll();
+  if (counts[route1] < limits[route1]) return route1;
+  if (counts[route2] < limits[route2]) return route2;
+  return null;
+}
+
+function submitForm() {
+  let name = nameEl.value;
+  let dept = deptEl.value;
+  let r1 = route1.value;
+  let r2 = route2.value;
+  let family = parseInt(familyEl.value||0);
+
+  if (!name) return alert('请填写姓名');
+
+  let final = assignRoute(r1, r2);
+  if (!final) return alert('两个志愿都满了');
+
+  data.push({ name, dept, r1, r2, family, final });
+  localStorage.setItem('travelData', JSON.stringify(data));
+
+  alert('报名成功，分配到：'+final);
+  render();
+}
+
+function render() {
+  let counts = countAll();
+  stats.innerHTML = Object.keys(counts).map(r => `${r}: ${counts[r]}/${limits[r]}`).join('<br>');
+
+  let tableHtml = '<tr><th>姓名</th><th>部门</th><th>路线</th></tr>';
+  data.forEach(d => tableHtml += `<tr><td>${d.name}</td><td>${d.dept}</td><td>${d.final}</td></tr>`);
+  table.innerHTML = tableHtml;
+
+  new Chart(chart, {
+    type:'bar',
+    data:{ labels:Object.keys(counts), datasets:[{ data:Object.values(counts) }] }
+  });
+}
+
+function exportCSV(){
+  let csv = '姓名,部门,路线\n';
+  data.forEach(d => csv += `${d.name},${d.dept},${d.final}\n`);
+
+  let blob = new Blob([csv]);
+  let a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '报名数据.csv';
+  a.click();
+}
+
+const nameEl = document.getElementById('name');
+const deptEl = document.getElementById('dept');
+const route1 = document.getElementById('route1');
+const route2 = document.getElementById('route2');
+const familyEl = document.getElementById('family');
+const stats = document.getElementById('stats');
+const table = document.getElementById('table');
+const chart = document.getElementById('chart');
+
+render();
+</script>
+</body>
+</html>
